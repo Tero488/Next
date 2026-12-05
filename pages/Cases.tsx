@@ -36,6 +36,7 @@ export const CaseDetail: React.FC = () => {
                          src={imgUrl} 
                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                          alt={`${project.title} Detail ${index + 1}`}
+                         style={project.galleryPositions && project.galleryPositions[index] ? { objectPosition: project.galleryPositions[index] } : undefined}
                       />
                    </div>
                 ))}

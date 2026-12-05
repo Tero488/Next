@@ -64,7 +64,7 @@ function insertInSingleArray(content, name, item) {
 }
 
 // ---------------- 案例（含 享你所想 idealyou / 百变空间 spacemagic） ----------------
-function addCase(content, { title, category, description, images = [], type, position }) {
+function addCase(content, { title, category, description, images = [], type, position, galleryPositions = [] }) {
   if (!title || !images.length) throw new Error('案例需要标题和至少一张图片');
   const caseType = type === 'spacemagic' ? 'spacemagic' : 'idealyou';
   const id = genId('cs');
@@ -77,6 +77,9 @@ function addCase(content, { title, category, description, images = [], type, pos
     galleryRel.push(rel);
   }
   const coverRel = galleryRel[0];
+  // 逐图焦点：galleryPositions[i] 对应 gallery[i]，缺省 '50% 50%'；封面(0) 用传入的 position
+  const positions = galleryRel.map((_, i) => esc((i === 0 ? (position || galleryPositions[0]) : galleryPositions[i]) || '50% 50%'));
+  const galleryPositionsBlock = positions.map((p) => '"' + p + '"').join(',\n        ');
   const zhItem = `    {
       id: "${esc(id)}",
       title: "${esc(title)}",
@@ -87,6 +90,9 @@ function addCase(content, { title, category, description, images = [], type, pos
       description: "${esc(description || '（待补充）')}",
       gallery: [
         "${galleryRel.join('",\n        "')}"
+      ],
+      galleryPositions: [
+        ${galleryPositionsBlock}
       ]
     }`;
   const enItem = `    {
@@ -99,6 +105,9 @@ function addCase(content, { title, category, description, images = [], type, pos
       description: "${esc(description || '(TBD)')}",
       gallery: [
         "${galleryRel.join('",\n        "')}"
+      ],
+      galleryPositions: [
+        ${galleryPositionsBlock}
       ]
     }`;
   content = insertInBlock(content, 'casesData', 'zh', zhItem, 'start');

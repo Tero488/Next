@@ -220,6 +220,9 @@ function handleAddContent(req, res) {
 // 内嵌的前端页面（构建时由 index.html 生成 frontend.cjs 的 base64）
 let HTML = '';
 try { HTML = Buffer.from(require('./frontend.cjs'), 'base64').toString('utf8'); } catch {}
+// 网站真实 CSS（构建时内嵌），供发布前预览 iframe 使用，所见即所得
+let SITE_CSS = '';
+try { SITE_CSS = require('./sitecss.cjs'); } catch {}
 
 const server = http.createServer((req, res) => {
   // 收紧 CORS：仅允许来自本地控制台的请求源（localhost），不对外暴露
@@ -262,6 +265,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && (req.url === '/api/sitecss' || req.url.startsWith('/api/sitecss?'))) {
+    res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(SITE_CSS);
+    return;
+  }
   if (req.url === '/api/status') {
     if (!requireAuth(req, res)) return;
     try {

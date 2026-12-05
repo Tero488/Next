@@ -15,6 +15,26 @@ fs.writeFileSync(
 );
 console.log('[ok] frontend.cjs 已生成');
 
+// 1b) 把网站编译后的真实 CSS 内嵌进来，供「发布前预览」使用，确保所见即所得
+// 优先取 dist/assets 下最新的 index-*.css（网站构建产物）；找不到则用备份，绝不内嵌空串。
+const assetsDir = path.join(SRC, '..', 'dist', 'assets');
+let siteCss = '';
+try {
+  const cssFiles = fs.readdirSync(assetsDir).filter((f) => /^index-.*\.css$/.test(f));
+  if (cssFiles.length) {
+    const newest = cssFiles.map((f) => ({ f, m: fs.statSync(path.join(assetsDir, f)).mtimeMs }))
+      .sort((a, b) => b.m - a.m)[0].f;
+    siteCss = fs.readFileSync(path.join(assetsDir, newest), 'utf8');
+    console.log('[ok] 网站真实 CSS 已内嵌 <- ' + newest + ' (' + siteCss.length + ' 字符)');
+  }
+} catch (e) { console.warn('[warn] 未能读取网站 CSS：' + e.message); }
+if (!siteCss) {
+  const backup = path.join(SRC, 'sitecss.backup.css');
+  if (fs.existsSync(backup)) { siteCss = fs.readFileSync(backup, 'utf8'); console.log('[ok] 网站 CSS 使用备份'); }
+  else console.warn('[warn] 无网站 CSS，预览将退化为简易样式');
+}
+fs.writeFileSync(path.join(DIST, 'sitecss.cjs'), 'module.exports = ' + JSON.stringify(siteCss) + ';\n');
+
 // 2) 复制后端脚本
 for (const f of ['server.cjs', 'case-lib.cjs']) {
   fs.copyFileSync(path.join(SRC, f), path.join(DIST, f));

@@ -8,6 +8,7 @@ export interface Case {
   position?: string; // 封面焦点位置，如 "50% 30%"，用于 object-position 构图
   description: string;
   gallery?: string[];
+  galleryPositions?: string[]; // 图集每张图的焦点，与 gallery 一一对应
   isPlaceholder?: boolean; // 标记是否为占位符
 }
 

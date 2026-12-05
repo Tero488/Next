@@ -28,6 +28,11 @@
     .drop.over { border-color: #185FA5; background: #f4f9ff; color: #185FA5; }
     .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
+    .thumb-item { position: relative; width: 72px; height: 72px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; transition: .15s; }
+    .thumb-item img { width: 100%; height: 100%; border-radius: 6px; display: block; }
+    .thumb-item.selected { border-color: #185FA5; box-shadow: 0 0 0 2px rgba(24,95,165,.2); }
+    .thumb-no { position: absolute; left: 0; bottom: 0; background: rgba(0,0,0,.62); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 6px 0 6px 0; line-height: 1.4; }
+    .thumb-item.selected .thumb-no { background: #185FA5; }
     pre { background: #f6f6f6; padding: 14px; border-radius: 10px; white-space: pre-wrap; font-size: 13px; line-height: 1.5; min-height: 20px; margin-top: 10px; }
     hr { border: none; border-top: 1px solid #eee; margin: 28px 0; }
     .hint { font-size: 12px; color: #999; }
@@ -78,7 +83,8 @@
     /* 发布前预览弹窗 */
     .pv-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.6); display: flex; align-items: center; justify-content: center; z-index: 998; padding: 20px; }
     .pv-overlay[hidden] { display: none; }
-    .pv-dialog { background: #fff; border-radius: 16px; width: 100%; max-width: 720px; max-height: 92vh; overflow: auto; box-shadow: 0 24px 80px rgba(0,0,0,.3); }
+    .pv-dialog { background: #fff; border-radius: 16px; width: 100%; max-width: 1100px; max-height: 94vh; overflow: auto; box-shadow: 0 24px 80px rgba(0,0,0,.3); }
+    .pv-frame iframe { width: 100%; min-height: 60vh; border: 0; background: #fff; display: block; }
     .pv-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #eee; }
     .pv-head h3 { margin: 0; font-size: 16px; }
     .pv-close { background: none; border: none; font-size: 24px; color: #999; cursor: pointer; padding: 0 6px; line-height: 1; }
@@ -360,43 +366,65 @@
       });
     }
 
-    // 拖拽图区：返回 { files, dataUrls, coverPosition, clear, toImages }
+    // 拖拽图区：每张图独立焦点。返回 { files, dataUrls, positions, coverPosition, selectedIndex, clear, toImages }
+    // positions[i] 与 dataUrls[i] 一一对应，格式 "x% y%"；封面即 positions[0]。
     function makeDrop(dropId, fileId, thumbsId, clearBtnId) {
       const dropEl = document.getElementById(dropId);
       const input = document.getElementById(fileId);
       const thumbs = document.getElementById(thumbsId);
       const clearBtn = document.getElementById(clearBtnId);
       const textEl = dropEl.querySelector('.droptext');
-      const api = { files: [], dataUrls: [], coverPosition: '50% 50%' };
+      const api = { files: [], dataUrls: [], positions: [], selectedIndex: 0 };
       dropEl.onclick = (e) => { if (e.target === clearBtn) return; input.click(); };
       dropEl.ondragover = (e) => { e.preventDefault(); dropEl.classList.add('over'); };
       dropEl.ondragleave = () => dropEl.classList.remove('over');
       dropEl.ondrop = (e) => { e.preventDefault(); dropEl.classList.remove('over'); addFiles(e.dataTransfer.files); };
       input.onchange = () => addFiles(input.files);
+      function renderThumbs() {
+        thumbs.innerHTML = '';
+        api.dataUrls.forEach((du, i) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'thumb-item' + (i === api.selectedIndex ? ' selected' : '');
+          wrap.title = '点击选中这张图，即可在下方调整它的焦点';
+          const img = document.createElement('img');
+          img.src = du;
+          const no = document.createElement('span');
+          no.className = 'thumb-no';
+          no.textContent = i === 0 ? '封面' : String(i + 1);
+          wrap.appendChild(img);
+          wrap.appendChild(no);
+          wrap.onclick = () => { api.selectedIndex = i; renderThumbs(); if (api.refreshPos) api.refreshPos(); };
+          thumbs.appendChild(wrap);
+        });
+      }
       function addFiles(list) {
         for (const f of list) {
           if (!f.type.startsWith('image/')) continue;
           api.files.push(f);
+          api.positions.push('50% 50%');
+          const idx = api.dataUrls.length;
+          api.dataUrls.push('');
           const reader = new FileReader();
           reader.onload = (ev) => {
-            const du = ev.target.result;
-            api.dataUrls.push(du);
-            const img = document.createElement('img');
-            img.src = du;
-            thumbs.appendChild(img);
+            api.dataUrls[idx] = ev.target.result;
+            renderThumbs();
             if (api.refreshPos) api.refreshPos();
           };
           reader.readAsDataURL(f);
         }
+        api.selectedIndex = Math.max(0, Math.min(api.selectedIndex, api.files.length - 1));
         updateLabel();
+        renderThumbs();
       }
       function updateLabel() {
-        if (textEl) textEl.textContent = api.files.length ? ('已选择 ' + api.files.length + ' 张图片') : '把图片拖到这里，或点击选择';
+        if (textEl) textEl.textContent = api.files.length ? ('已选择 ' + api.files.length + ' 张图片（点缩略图可逐张调焦点）') : '把图片拖到这里，或点击选择';
         if (clearBtn) clearBtn.hidden = api.files.length === 0;
       }
       api.clear = () => {
         api.files.length = 0;
         api.dataUrls.length = 0;
+        api.positions.length = 0;
+        api.selectedIndex = 0;
         thumbs.innerHTML = '';
         if (api.resetPos) api.resetPos();
         updateLabel();
@@ -408,11 +436,12 @@
         for (const f of api.files) out.push(await fileToWebpDataUrl(f));
         return out;
       };
+      Object.defineProperty(api, 'coverPosition', { get: () => api.positions[0] || '50% 50%' });
       updateLabel();
       return api;
     }
 
-    // 封面构图预览：直接拖动图片调整 object-position（只调位置，不改尺寸，所见即所得）
+    // 构图预览：直接拖动图片调整 object-position；随 selectedIndex 切换编辑对象（封面/图集逐张）
     function setupPosEditor(api, boxId, imgId, handleId, hintId, ctrlId) {
       const box = document.getElementById(boxId);
       const img = document.getElementById(imgId);
@@ -421,17 +450,23 @@
       const ctrl = document.getElementById(ctrlId);
       let pos = { x: 50, y: 50 };
       const clamp = (v) => Math.max(0, Math.min(100, v));
+      function loadPos() {
+        const s = api.positions[api.selectedIndex] || '50% 50%';
+        const m = s.match(/([\d.]+)%[\s,]+([\d.]+)%/);
+        pos = m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 50, y: 50 };
+      }
       function apply() {
         const px = Math.round(pos.x), py = Math.round(pos.y);
         img.style.objectPosition = px + '% ' + py + '%';
         handle.style.left = px + '%';
         handle.style.top = py + '%';
-        hint.textContent = '封面焦点：横向 ' + px + '%　纵向 ' + py + '%';
-        api.coverPosition = px + '% ' + py + '%';
+        const label = api.selectedIndex === 0 ? '封面' : ('第 ' + (api.selectedIndex + 1) + ' 张图');
+        hint.textContent = '正在调整【' + label + '】焦点：横向 ' + px + '%　纵向 ' + py + '%（点上方缩略图切换）';
+        api.positions[api.selectedIndex] = px + '% ' + py + '%';
       }
-      // 直接拖动图片：抓住画面平移，焦点随手指走
       let dragging = false, last = null;
       box.addEventListener('pointerdown', (e) => {
+        if (!api.dataUrls[api.selectedIndex]) return;
         dragging = true;
         try { box.setPointerCapture(e.pointerId); } catch {}
         last = { x: e.clientX, y: e.clientY };
@@ -441,7 +476,7 @@
         const r = box.getBoundingClientRect();
         const dx = (e.clientX - last.x) / r.width * 100;
         const dy = (e.clientY - last.y) / r.height * 100;
-        pos.x = clamp(pos.x - dx);   // 向右拖图 → 看左侧内容 → 焦点左移
+        pos.x = clamp(pos.x - dx);
         pos.y = clamp(pos.y - dy);
         last = { x: e.clientX, y: e.clientY };
         apply();
@@ -449,7 +484,6 @@
       const stop = () => { dragging = false; };
       box.addEventListener('pointerup', stop);
       box.addEventListener('pointercancel', stop);
-      // 方向微调 + 重置
       ctrl.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
         const d = b.dataset.dir, step = 3;
@@ -462,15 +496,16 @@
       });
       api.resetPos = () => { pos = { x: 50, y: 50 }; apply(); };
       api.refreshPos = () => {
-        if (api.dataUrls && api.dataUrls.length) {
-          img.src = api.dataUrls[0];
+        const du = api.dataUrls[api.selectedIndex];
+        if (du) {
+          img.src = du;
           box.hidden = false; hint.hidden = false; ctrl.hidden = false;
-          apply();
+          loadPos(); apply();
         } else {
           box.hidden = true; hint.hidden = true; ctrl.hidden = true;
         }
       };
-      apply();
+      loadPos(); apply();
     }
 
     const casesDrop = makeDrop('drop-cases', 'file-cases', 'thumbs-cases', 'clear-cases');
@@ -493,7 +528,8 @@
         title,
         category: document.getElementById('category-cases').value,
         description: document.getElementById('desc-cases').value,
-        position: casesDrop.coverPosition,
+        position: casesDrop.positions[0] || '50% 50%',
+        galleryPositions: casesDrop.positions,
         images,
       });
       const d = await r.json();
@@ -521,7 +557,7 @@
         title,
         date: document.getElementById('date-news').value,
         summary: document.getElementById('summary-news').value,
-        position: newsDrop.coverPosition,
+        position: newsDrop.positions[0] || '50% 50%',
         images,
       });
       const d = await r.json();
@@ -596,45 +632,93 @@
     document.getElementById('pv-close2').onclick = closePreview;
     pvOverlay.addEventListener('click', (e) => { if (e.target === pvOverlay) closePreview(); });
 
-    function showPreview(section) {
-      let html = '';
+    // 发布前预览：用网站真实编译 CSS + 网站同款 DOM 结构渲染，所见即所得
+    let siteCssCache = null;
+    async function getSiteCss() {
+      if (siteCssCache !== null) return siteCssCache;
+      try { siteCssCache = await (await fetch('/api/sitecss', { cache: 'no-store' })).text(); }
+      catch { siteCssCache = ''; }
+      return siteCssCache;
+    }
+    // 预览 iframe 的页面外壳：加载网站真实 CSS + 网站同款 Google 字体
+    function previewDoc(bodyHtml, css) {
+      return '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
+        + '<link rel="preconnect" href="https://fonts.googleapis.com">'
+        + '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        + '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">'
+        + '<style>' + css + '</style>'
+        + '<style>.pv-sec{font:12px system-ui,sans-serif;color:#94a3b8;margin:18px 0 8px;padding:0 4px}.pv-sec:first-child{margin-top:4px}.pv-frame{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:8px}</style>'
+        + '</head><body style="background:#fff">' + bodyHtml + '</body></html>';
+    }
+
+    async function showPreview(section) {
+      let h = '';
       if (section === 'cases') {
         const cover = casesDrop.dataUrls[0];
         const title = document.getElementById('title-cases').value.trim() || '（未填写标题）';
         const cat = document.getElementById('category-cases').value || '未分类';
         const desc = document.getElementById('desc-cases').value.trim() || '（未填写描述）';
-        const pos = casesDrop.coverPosition;
+        const pos = casesDrop.positions[0] || '50% 50%';
         const imgs = casesDrop.dataUrls;
-        html += '<div class="pv-section-label">① 案例列表卡片（4:3，与案例页一致）</div>';
-        html += cover
-          ? '<div class="pv-card"><img src="' + cover + '" style="object-position:' + pos + '"><div class="pv-ov"><span class="pv-cat">' + esc(cat) + '</span><div class="pv-t">' + esc(title) + '</div></div></div>'
-          : '<div class="pv-card"><div class="pv-ov"><div class="pv-t pv-empty">请先拖入封面图</div></div></div>';
-        html += '<div class="pv-section-label">② 案例详情大图（16:9，焦点与列表同步）</div>';
-        if (cover) html += '<div class="pv-hero"><img src="' + cover + '" style="object-position:' + pos + '"><div class="pv-ov"><div class="pv-t">' + esc(title) + '</div><div class="pv-meta">' + esc(cat) + '</div></div></div>';
-        html += '<div class="pv-section-label">③ 案例描述文本</div><div class="pv-desc">' + esc(desc) + '</div>';
-        if (imgs.length > 1) html += '<div class="pv-section-label">④ 图集（' + imgs.length + ' 张）</div><div class="pv-thumbs">' + imgs.map((s) => '<img src="' + s + '">').join('') + '</div>';
+        const gpos = casesDrop.positions;
+        // ① 案例列表卡片（真实 CaseCard 结构）
+        h += '<div class="pv-sec">① 案例列表卡片（真实网站 CaseCard · 4:3 裁剪）</div><div class="pv-frame"><div style="max-width:440px;padding:20px">'
+          + '<div class="group cursor-pointer block h-full"><div class="relative overflow-hidden aspect-[4/3] mb-5 shadow-md bg-slate-200">'
+          + (cover ? '<img src="' + cover + '" class="w-full h-full object-cover" style="object-position:' + pos + '">' : '')
+          + '</div><div class="flex flex-col"><span class="text-sm text-accent uppercase tracking-wider font-bold mb-2">' + esc(cat) + '</span>'
+          + '<h3 class="text-2xl font-serif font-medium text-slate-900">' + esc(title) + '</h3></div></div></div></div>';
+        // ② 案例详情大图（真实 CaseDetail hero，70vh）
+        h += '<div class="pv-sec">② 案例详情大图（真实网站 Hero · 70vh）</div><div class="pv-frame">'
+          + '<div class="h-[70vh] relative" style="min-height:420px">'
+          + (cover ? '<img src="' + cover + '" class="w-full h-full object-cover" style="object-position:' + pos + '">' : '')
+          + '<div class="absolute inset-0 bg-black/30 flex items-end"><div class="max-w-7xl mx-auto px-4 pb-16 w-full text-white">'
+          + '<span class="bg-accent text-white px-4 py-2 text-sm font-bold uppercase mb-6 inline-block tracking-wider">' + esc(cat) + '</span>'
+          + '<h1 class="text-6xl font-serif font-bold">' + esc(title) + '</h1></div></div></div></div>';
+        // ③ 描述
+        h += '<div class="pv-sec">③ 案例描述</div><div class="pv-frame"><div style="padding:20px"><p class="text-xl text-slate-600 leading-loose whitespace-pre-line">' + esc(desc) + '</p></div></div>';
+        // ④ 图集（真实结构，逐张焦点）
+        if (imgs.length > 1) {
+          h += '<div class="pv-sec">④ 图集（' + imgs.length + ' 张 · 真实网站 4:3 裁剪，逐张焦点）</div><div class="pv-frame"><div style="padding:20px">'
+            + '<div class="grid grid-cols-1 md:grid-cols-2 gap-6">'
+            + imgs.slice(1).map((s, i) => '<div class="relative w-full aspect-[4/3] overflow-hidden rounded shadow-md"><img src="' + s + '" class="w-full h-full object-cover" style="object-position:' + (gpos[i + 1] || '50% 50%') + '"></div>').join('')
+            + '</div></div></div>';
+        }
       } else if (section === 'news') {
         const cover = newsDrop.dataUrls[0];
         const title = document.getElementById('title-news').value.trim() || '（未填写标题）';
         const date = document.getElementById('date-news').value || '（未填日期）';
         const summary = document.getElementById('summary-news').value.trim() || '（未填写摘要）';
-        const pos = newsDrop.coverPosition;
-        html += '<div class="pv-section-label">① 新闻列表卡片（16:9，与首页/新闻页一致）</div>';
-        html += cover
-          ? '<div class="pv-hero"><img src="' + cover + '" style="object-position:' + pos + '"><div class="pv-ov"><div class="pv-t">' + esc(title) + '</div><div class="pv-meta">' + esc(date) + '</div></div></div>'
-          : '<div class="pv-hero"><div class="pv-ov"><div class="pv-t pv-empty">请先拖入封面图</div></div></div>';
-        html += '<div class="pv-section-label">② 新闻摘要文本</div><div class="pv-desc">' + esc(summary) + '</div>';
+        const pos = newsDrop.positions[0] || '50% 50%';
+        // 真实 News 列表卡片（flex 横排，16:9 封面）
+        h += '<div class="pv-sec">新闻列表卡片（真实网站 News · 16:9 封面）</div><div class="pv-frame"><div style="padding:20px">'
+          + '<div class="flex flex-col md:flex-row gap-10 border-b border-slate-100 pb-16 group">'
+          + '<div class="w-full md:w-1/3 aspect-video overflow-hidden shadow-sm">'
+          + (cover ? '<img src="' + cover + '" class="w-full h-full object-cover" style="object-position:' + pos + '">' : '')
+          + '</div><div class="w-full md:w-2/3 flex flex-col justify-center">'
+          + '<span class="text-base text-slate-400 mb-3 font-medium">' + esc(date) + '</span>'
+          + '<h2 class="text-3xl font-serif font-bold text-slate-900 mb-5">' + esc(title) + '</h2>'
+          + '<p class="text-slate-600 mb-8 text-lg leading-relaxed">' + esc(summary) + '</p>'
+          + '</div></div></div></div>';
       } else if (section === 'products') {
         const cover = productsDrop.dataUrls[0];
         const tZh = document.getElementById('title-zh-products').value.trim() || '（未填写名称）';
-        const tEn = document.getElementById('title-en-products').value.trim();
         const cat = document.getElementById('category-products').value;
         const dZh = document.getElementById('desc-zh-products').value.trim();
-        html += '<div class="pv-section-label">① 产品卡片预览（完整显示，不裁剪）</div>';
-        html += '<div class="pv-prod"><div class="pimg">' + (cover ? '<img src="' + cover + '">' : '<span class="pv-empty">未选图</span>') + '</div><div class="pinfo"><div class="pt">' + esc(tZh) + '</div>' + (tEn ? '<div class="pen">' + esc(tEn) + '</div>' : '') + '<span class="pcat">' + esc(cat) + '</span>' + (dZh ? '<div class="pd">' + esc(dZh) + '</div>' : '') + '</div></div>';
+        // 真实 ProductCard 结构（object-contain 不裁剪）
+        h += '<div class="pv-sec">产品卡片（真实网站 ProductCard · 完整显示不裁剪）</div><div class="pv-frame"><div style="padding:20px;max-width:460px">'
+          + '<div class="bg-white p-6 border border-slate-200 rounded-xl h-full flex flex-col overflow-hidden">'
+          + '<div class="h-[280px] mb-6 overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-50 rounded-lg flex items-center justify-center p-8">'
+          + (cover ? '<img src="' + cover + '" class="max-w-full max-h-full w-auto h-auto object-contain">' : '')
+          + '</div><h3 class="text-xl font-bold text-slate-900 mb-3">' + esc(tZh) + '</h3>'
+          + '<span class="text-accent text-sm font-semibold">' + esc(cat) + '</span>'
+          + '<p class="text-slate-600 text-sm leading-relaxed mt-3">' + esc(dZh) + '</p>'
+          + '</div></div></div>';
       }
-      pvBody.innerHTML = html;
+      pvBody.innerHTML = '<div class="pv-frame"><iframe id="pv-iframe" title="真实网站预览"></iframe></div>';
       pvOverlay.hidden = false;
+      const css = await getSiteCss();
+      const iframe = document.getElementById('pv-iframe');
+      if (iframe) iframe.srcdoc = previewDoc(h, css);
     }
 
     document.getElementById('preview-cases').onclick = () => showPreview('cases');
