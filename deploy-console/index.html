@@ -33,6 +33,10 @@
     .thumb-item.selected { border-color: #185FA5; box-shadow: 0 0 0 2px rgba(24,95,165,.2); }
     .thumb-no { position: absolute; left: 0; bottom: 0; background: rgba(0,0,0,.62); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 6px 0 6px 0; line-height: 1.4; }
     .thumb-item.selected .thumb-no { background: #185FA5; }
+    .thumb-cover-tag { position: absolute; left: 0; top: 0; background: #185FA5; color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 6px 0 6px 0; line-height: 1.4; }
+    .thumb-setcover { position: absolute; right: 2px; top: 2px; background: rgba(24,95,165,.92); color: #fff; border: 0; font-size: 10px; padding: 2px 5px; border-radius: 5px; cursor: pointer; opacity: 0; transition: opacity .15s; line-height: 1.3; }
+    .thumb-item:hover .thumb-setcover { opacity: 1; }
+    .thumb-setcover:hover { background: #0d4378; }
     pre { background: #f6f6f6; padding: 14px; border-radius: 10px; white-space: pre-wrap; font-size: 13px; line-height: 1.5; min-height: 20px; margin-top: 10px; }
     hr { border: none; border-top: 1px solid #eee; margin: 28px 0; }
     .hint { font-size: 12px; color: #999; }
@@ -388,11 +392,25 @@
           wrap.title = '点击选中这张图，即可在下方调整它的焦点';
           const img = document.createElement('img');
           img.src = du;
-          const no = document.createElement('span');
-          no.className = 'thumb-no';
-          no.textContent = i === 0 ? '封面' : String(i + 1);
+          if (i === 0) {
+            const tag = document.createElement('span');
+            tag.className = 'thumb-cover-tag';
+            tag.textContent = '封面';
+            wrap.appendChild(tag);
+          } else {
+            const setBtn = document.createElement('button');
+            setBtn.type = 'button';
+            setBtn.className = 'thumb-setcover';
+            setBtn.textContent = '设为封面';
+            setBtn.title = '把这张图设为封面（与第 1 张交换，焦点随之移动）';
+            setBtn.onclick = (e) => { e.stopPropagation(); api.setCover(i); };
+            wrap.appendChild(setBtn);
+            const no = document.createElement('span');
+            no.className = 'thumb-no';
+            no.textContent = String(i + 1);
+            wrap.appendChild(no);
+          }
           wrap.appendChild(img);
-          wrap.appendChild(no);
           wrap.onclick = () => { api.selectedIndex = i; renderThumbs(); if (api.refreshPos) api.refreshPos(); };
           thumbs.appendChild(wrap);
         });
@@ -417,9 +435,19 @@
         renderThumbs();
       }
       function updateLabel() {
-        if (textEl) textEl.textContent = api.files.length ? ('已选择 ' + api.files.length + ' 张图片（点缩略图可逐张调焦点）') : '把图片拖到这里，或点击选择';
+        if (textEl) textEl.textContent = api.files.length ? ('已选择 ' + api.files.length + ' 张图片（点缩略图调焦点；悬停非封面图可「设为封面」）') : '把图片拖到这里，或点击选择';
         if (clearBtn) clearBtn.hidden = api.files.length === 0;
       }
+      // 设为封面：把第 i 张与第 0 张在三个并行数组里同时交换，焦点随图走
+      api.setCover = (i) => {
+        if (i <= 0 || i >= api.files.length) return;
+        [api.files[0], api.files[i]] = [api.files[i], api.files[0]];
+        [api.dataUrls[0], api.dataUrls[i]] = [api.dataUrls[i], api.dataUrls[0]];
+        [api.positions[0], api.positions[i]] = [api.positions[i], api.positions[0]];
+        api.selectedIndex = 0;
+        renderThumbs();
+        if (api.refreshPos) api.refreshPos();
+      };
       api.clear = () => {
         api.files.length = 0;
         api.dataUrls.length = 0;
