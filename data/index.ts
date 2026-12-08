@@ -54,6 +54,31 @@ const CONFIG_IMAGES = {
 export const casesData = {
   zh: [
     {
+      id: "cs1796710477050197",
+      title: "嘉信锦玺",
+      category: "平层",
+      type: "idealyou", // 享你所想-空间案例
+      image: "/images/cases/cs1796710477050197/cover.webp",
+      position: "55% 51%",
+      description: "项目位于嘉信锦玺，依托开阔窗景收纳城市视野。空间以温润木饰面、微水泥肌理与柔和留白为基底，不做繁复装饰，侧重材质本身的质感与自然光的流动。客餐厅一体化打通，书架墙、圆形餐桌与定制软装串联起完整的生活动线，搭配复古艺术家具与层次灯光，在松弛沉静的氛围里，打造兼具烟火感与审美秩序的居家场域。",
+      gallery: [
+        "/images/cases/cs1796710477050197/cover.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-02.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-03.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-04.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-05.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-06.webp"
+      ],
+      galleryPositions: [
+        "55% 51%",
+        "75% 47%",
+        "92% 50%",
+        "24% 49%",
+        "100% 45%",
+        "43% 50%"
+      ]
+    },
+    {
       id: "cs1792592778292343",
       title: "益阳梓山府",
       category: "平层",
@@ -248,6 +273,31 @@ export const casesData = {
     }
   ],
   en: [
+    {
+      id: "cs1796710477050197",
+      title: "嘉信锦玺",
+      category: "平层",
+      type: "idealyou", // Ideal You - Spatial Cases
+      image: "/images/cases/cs1796710477050197/cover.webp",
+      position: "55% 51%",
+      description: "项目位于嘉信锦玺，依托开阔窗景收纳城市视野。空间以温润木饰面、微水泥肌理与柔和留白为基底，不做繁复装饰，侧重材质本身的质感与自然光的流动。客餐厅一体化打通，书架墙、圆形餐桌与定制软装串联起完整的生活动线，搭配复古艺术家具与层次灯光，在松弛沉静的氛围里，打造兼具烟火感与审美秩序的居家场域。",
+      gallery: [
+        "/images/cases/cs1796710477050197/cover.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-02.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-03.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-04.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-05.webp",
+        "/images/cases/cs1796710477050197/cs1796710477050197-06.webp"
+      ],
+      galleryPositions: [
+        "55% 51%",
+        "75% 47%",
+        "92% 50%",
+        "24% 49%",
+        "100% 45%",
+        "43% 50%"
+      ]
+    },
     {
       id: "cs1792592778292343",
       title: "益阳梓山府",
